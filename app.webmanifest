@@ -1,6 +1,6 @@
 {
-  "name": "영업 브리핑",
-  "short_name": "영업 브리핑",
+  "name": "S&C 보고서",
+  "short_name": "S&C 보고서",
   "display": "standalone",
   "lang": "ko",
   "start_url": "./",
