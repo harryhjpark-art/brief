@@ -3,6 +3,8 @@
 const $=id=>document.getElementById(id);
 const view=$('view'),sheet=$('sheet'),password=$('secret');
 let data,privateKey,last=0,session=0,current=0;
+const remember=$('remember'),deviceName='sc-brief-access-v1';
+let deviceId='',boxId='';
 const reader=$('reader'),mailBody=$('mailbody');
 let reading=0,mailList=[],mailIndex=0;
 const labels=['오늘','거래 찾기','주간','재접촉','지난 기록'];
@@ -24,19 +26,130 @@ async function download(file='feed.json'){
 }
 function eye(on){password.type=on?'text':'password';$('eye').textContent=on?'숨김':'보기';$('eye').setAttribute('aria-pressed',String(on))}
 $('eye').onclick=()=>eye(password.type==='password');
-function lock(){
+// Only the browser's non-exportable key goes into IndexedDB. The flag is
+// a non-secret record ID and allows another tab to revoke a remembered login.
+function marker(){
+  try{return window.localStorage.getItem(deviceName)||''}catch{return ''}
+}
+function record(action,id,value){
+  return new Promise((resolve,reject)=>{
+    let done=false,db,tx;
+    function finish(error,result){
+      if(done)return;
+      done=true;clearTimeout(timer);
+      if(db)db.close();
+      if(error)reject(error);else resolve(result);
+    }
+    const timer=setTimeout(()=>{
+      try{tx?.abort()}catch{}
+      finish(Error('storage timeout'));
+    },6000);
+    let req;
+    try{req=window.indexedDB.open(deviceName,1)}catch(e){finish(e);return}
+    req.onupgradeneeded=()=>req.result.createObjectStore('devices');
+    req.onblocked=req.onerror=()=>finish(Error('storage unavailable'));
+    req.onsuccess=()=>{
+      db=req.result;
+      if(done){db.close();return}
+      try{
+        tx=db.transaction('devices',action==='get'?'readonly':'readwrite');
+        const store=tx.objectStore('devices');
+        const op=action==='put'?store.put(value,id):action==='get'?store.get(id):store.delete(id);
+        tx.oncomplete=()=>finish(null,op.result);
+        tx.onabort=tx.onerror=()=>finish(Error('storage failed'));
+      }catch(e){finish(e)}
+    };
+  });
+}
+function identity(feed){return feed.box.s+'.'+feed.box.iv}
+function usable(key){return key?.type==='private'&&key.extractable===false&&key.algorithm?.name==='RSA-OAEP'&&key.usages.includes('unwrapKey')}
+async function saveDevice(key,box,token){
+  if(!usable(key))return '';
+  const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+  try{
+    await record('put',id,{key,box});
+    const saved=await record('get',id);
+    if(session!==token||!usable(saved?.key)||saved.box!==box)throw Error('not persisted');
+    const old=marker();
+    window.localStorage.setItem(deviceName,id);
+    if(marker()!==id)throw Error('storage failed');
+    if(old&&old!==id)record('delete',old).catch(()=>{});
+    return id;
+  }catch{
+    record('delete',id).catch(()=>{});
+    return '';
+  }
+}
+function reset(){
   session++;privateKey=data=null;password.value='';eye(false);reader.close();clearMail();sheet.close();
+  deviceId=boxId='';remember.checked=false;remember.disabled=false;
+  $('returning').hidden=true;$('open').hidden=false;
   [$('body'),view,$('nav')].forEach(n=>n.replaceChildren());
   $('app').hidden=true;$('entrance').hidden=false;$('err').textContent='';status();scrollTo(0,0);
 }
-$('lock').onclick=lock;
+async function logout(note=''){
+  const id=deviceId||marker();
+  reset();
+  const token=session;
+  if(id){
+    try{if(marker()===id)window.localStorage.removeItem(deviceName)}catch{}
+    let deleted=false;
+    try{await record('delete',id);deleted=true}catch{}
+    if(session!==token)return;
+    if(!deleted&&marker()===id)note='저장 해제를 확인하지 못했습니다. 브라우저의 사이트 데이터를 지워 주세요.';
+  }
+  $('err').textContent=note;
+}
+$('lock').onclick=$('forget').onclick=()=>logout();
 $('close').onclick=()=>sheet.close();
 sheet.onclose=()=>$('body').replaceChildren();
 ['pointerdown','keydown','scroll','touchstart'].forEach(k=>window.addEventListener(k,()=>{if(privateKey)last=Date.now()},{passive:true,capture:true}));
-function idle(){if(privateKey&&Date.now()-last>600000)lock()}
-setInterval(idle,15000);document.addEventListener('visibilitychange',idle);window.addEventListener('pagehide',lock);
+function idle(){
+  if(deviceId){if(marker()!==deviceId)reset();return}
+  if(privateKey&&Date.now()-last>600000)reset();
+}
+setInterval(idle,15000);document.addEventListener('visibilitychange',idle);
+window.addEventListener('storage',e=>{if(e.key===null||e.key===deviceName)idle()});
+window.addEventListener('pagehide',reset);
+window.addEventListener('pageshow',e=>{if(e.persisted)resume()});
+function enter(report,key,box,id){
+  privateKey=key;boxId=box;deviceId=id;data=report;last=Date.now();
+  password.value='';remember.checked=false;eye(false);
+  $('lock').textContent=id?'로그아웃':'잠금';
+  $('lock').title=id?'이 기기에서 기억한 로그인 삭제':'보고서 잠금';
+  $('returning').hidden=true;$('open').hidden=false;
+  $('entrance').hidden=true;$('app').hidden=false;go(0);
+}
+async function resume(){
+  if(privateKey)return;
+  const id=marker();if(!id)return;
+  const token=++session;deviceId=id;
+  $('returning').hidden=false;$('open').hidden=true;$('retry').hidden=true;
+  $('resumeText').textContent='저장된 기기에서 보고서를 여는 중입니다.';
+  try{
+    const saved=await record('get',id);
+    if(session!==token)return;
+    if(!usable(saved?.key))return logout('저장된 로그인이 만료되었습니다. 앱 비밀번호를 다시 입력하세요.');
+    const feed=await download();
+    if(session!==token)return;
+    if(feed.v!==1||!feed.box||!feed.payload)throw Error('format');
+    if(saved.box!==identity(feed))return logout('접속 정보가 변경되었습니다. 새 비밀번호를 입력하세요.');
+    const report=await vault.read(saved.key,feed.payload);
+    if(session!==token)return;
+    if(marker()!==id)return reset();
+    if(!report?.rows?.length)throw Error('data');
+    enter(report,saved.key,saved.box,id);
+  }catch{
+    if(session!==token)return;
+    if(privateKey)return reset();
+    $('resumeText').textContent='저장한 로그인을 유지하고 있습니다. 연결을 확인하고 다시 열어 주세요.';
+    $('retry').hidden=false;
+  }
+}
+$('retry').onclick=resume;
 $('open').onsubmit=async e=>{
   e.preventDefault();const token=++session;
+  const keep=remember.checked;remember.disabled=true;
   $('submit').disabled=true;$('err').textContent='';
   const normal=$('submit').textContent;$('submit').textContent='리포트 여는 중…';
   let phase=0;
@@ -47,18 +160,24 @@ $('open').onsubmit=async e=>{
     phase=2;const report=await vault.read(key,feed.payload);
     if(token!==session)return;
     if(!report?.rows?.length)throw Error('data');
-    privateKey=key;data=report;last=Date.now();password.value='';eye(false);
-    $('entrance').hidden=true;$('app').hidden=false;go(0);
+    const box=identity(feed);
+    const id=keep?await saveDevice(key,box,token):'';
+    if(token!==session)return;
+    enter(report,key,box,id);
+    if(keep)status(id?'이 기기에서 다음부터 바로 열립니다. 저장을 해제하려면 로그아웃하세요.':'이 브라우저에서는 로그인을 저장하지 못했습니다. 일반 창에서 다시 시도하세요.');
   }catch(err){
     if(token!==session)return;
-    if(privateKey)lock();
+    if(privateKey)reset();
     $('err').textContent=err.message==='browser'?'최신 Safari 또는 Chrome에서 열어 주세요.':phase===1?'앱 비밀번호를 다시 확인하세요. GitHub 비밀번호와 다릅니다.':phase===2?'리포트를 열지 못했습니다. 잠시 후 다시 시도하세요.':'리포트를 받지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.';
-  }finally{$('submit').disabled=false;$('submit').textContent=normal}
+  }finally{remember.disabled=false;$('submit').disabled=false;$('submit').textContent=normal}
 };
 $('reload').onclick=async()=>{
   let token=session;$('reload').disabled=true;status('새 리포트를 확인하고 있습니다.');
   try{
-    let feed=await download();let next=await vault.read(privateKey,feed.payload);
+    let feed=await download();
+    if(token!==session)return;
+    if(feed.v===1&&feed.box&&identity(feed)!==boxId)return logout('접속 정보가 변경되었습니다. 새 비밀번호를 입력하세요.');
+    let next=await vault.read(privateKey,feed.payload);
     if(token!==session)return;
     if(!next?.rows?.length || next.date<data.date)throw Error('older');
     data=next;go(0);status('확인 완료 · '+data.date+' '+data.time+' 기준');
@@ -223,4 +342,5 @@ function archive(){
     b.append(el('span','',n+'건  ›'));view.append(b);
   }
 }
+resume();
 })();

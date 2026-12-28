@@ -1,6 +1,11 @@
 *{box-sizing:border-box}html{background:#f2f5f7;color:#152f45;font:16px/1.56 -apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;letter-spacing:-.025em;overflow-wrap:anywhere;word-break:keep-all}body,h1,h2,h3,p{margin:0}button,input,select{font:inherit;color:inherit;letter-spacing:inherit}button,select{cursor:pointer}button{border:0;background:transparent;padding:0;touch-action:manipulation}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #08a999;outline-offset:2px}button:disabled{opacity:.7}[hidden]{display:none!important}
 #entrance{display:grid;place-items:center;min-height:100vh;min-height:100svh;padding:max(22px,env(safe-area-inset-top)) 18px max(24px,env(safe-area-inset-bottom));background:linear-gradient(160deg,#e4edf0,#fcfaf7)}
 .shell{width:min(100%,438px);border-radius:25px;overflow:hidden;background:white;box-shadow:0 22px 70px #102a431a}
+#open .remember{display:flex;align-items:center;min-height:44px;gap:9px;font-size:15px;color:#15493f;cursor:pointer}
+#remember{flex-shrink:0;width:20px;height:20px;margin:0;accent-color:#067468;cursor:pointer}
+#rememberHelp{margin:-2px 0 10px 29px;color:#536c7c;font-size:13px;line-height:1.5}
+#returning{padding:28px clamp(21px,6vw,36px)}
+#returning p{margin:12px 0}#forget{margin-top:8px}
 .cover{background:#102a43;position:relative;height:172px;overflow:hidden}
 .logo{color:white;display:flex;align-items:center;font-size:26px;letter-spacing:-1.3px;font-weight:800;line-height:1.25}.logo span{color:#79dfce}.mark{display:inline-block;width:21px;height:19px;background:linear-gradient(0deg,#79dfce 25%,transparent 25% 37.5%,#79dfce 37.5% 62.5%,transparent 62.5% 75%,#79dfce 75%);transform:skew(-16deg);margin:0 10px 0 3px;border-radius:2px}.cover .logo{position:absolute;left:29px;top:25px}.land{width:100%;position:absolute;bottom:0;left:0}
 .guide{margin:-6px 0 10px}.mail.readlink{position:relative;display:block;width:100%;text-align:left;padding:15px 25px 15px 0;color:#15587c;font-size:15px;line-height:1.52;font-weight:600;overflow-wrap:anywhere}.readlink::after{content:"›";position:absolute;right:4px;top:calc(50% - 19px);color:#087466;font-size:25px}.readlink:hover span{text-decoration:underline}.readlink small{font-weight:500}
