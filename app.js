@@ -768,12 +768,14 @@ function myAccounts(initialSales=false){
  const companies=[...new Set(tasks.map(t=>t.client))].sort((a,b)=>a.localeCompare(b,'ko'));
  const client=selection('내 업체',companies,'모든 업체');
  const step=selection('확인할 시점',[['due','오늘까지'],['soon','내일까지'],['all','전체 미결'],['done','처리한 일']]);
- step.value='soon';showRole.value='role';
+ step.value='soon';
  const direction=selection('교신 유형',[['both','양방향'],['out','발신만'],['in','수신만']],'모든 교신');
  const showRole=selection('인수 목록 종류',[['role','업무별 R&R'],['client','업체별 업무'],['all','교신처 전체']]);
+ showRole.value='role';
  const stages=[...new Set(tasks.map(t=>t.stage).filter(Boolean))];
  const stage=selection('영업 단계',stages,'모든 영업 단계');
  const horizon=selection('연락 시점',[['all','영업 전체'],['due','오늘까지'],['soon','내일까지'],['later','이후 연락']]);
+ horizon.value='all';
  tools.append(search,client,kind,step,showRole,direction,stage,horizon);
  view.append(top,tabs,summary,tools,chips,hint,list);
  let tab=initialSales?3:0;
