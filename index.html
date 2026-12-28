@@ -6,12 +6,15 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="S&amp;C 보고서">
 <meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
 <title>S&amp;C 보고서</title>
-<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="app.webmanifest?v=2"><link href="style.css?v=3" rel="stylesheet">
+<link rel="icon" type="image/png" sizes="32x32" href="sc-tab-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="sc-tab-64.png">
+<link rel="apple-touch-icon" sizes="180x180" href="sc-touch-180.png">
+<link rel="manifest" href="app.webmanifest?v=4"><link href="style.css?v=4" rel="stylesheet">
 <script src="vault.js" defer></script><script src="app.js?v=3" defer></script></head>
 <body>
 <main id="entrance"><div class="shell">
 <div class="cover">
-<div class="logo"><span class="mark"></span>S&amp;C 보고서</div>
+<div class="logo"><img class="mark" src="sc-touch-180.png" alt="" width="36" height="36">S&amp;C 보고서</div>
 <svg class="land" viewBox="0 0 460 122" fill="none" aria-hidden="true" preserveAspectRatio="xMidYMax slice">
 <circle cx="342" cy="69" r="44" fill="#ffab73"/><path fill="#426380" d="M0 84L73 62 116 66 179 49 258 79 282 83 319 78 391 52 460 32V122H0Z"/>
 <path fill="#23475f" d="M0 108L110 92 187 69 254 89 320 79 380 69 446 78 460 70V122H0Z"/>
@@ -38,7 +41,7 @@
 <noscript>이 웹앱을 열려면 JavaScript를 허용하세요.</noscript>
 </form></div></main>
 <div id="app" hidden>
-<header><div class="wrap head"><div class="logo"><span class="mark"></span>S&amp;C 보고서</div><div class="tools"><button id="reload" aria-label="새로고침">새로고침</button><button id="lock">잠금</button></div></div></header>
+<header><div class="wrap head"><div class="logo"><img class="mark" src="sc-touch-180.png" alt="" width="36" height="36">S&amp;C 보고서</div><div class="tools"><button id="reload" aria-label="새로고침">새로고침</button><button id="lock">잠금</button></div></div></header>
 <nav id="nav" aria-label="리포트 메뉴"></nav>
 <div class="wrap content"><div id="message" role="status" hidden></div><main id="view"></main></div>
 <dialog id="sheet" aria-label="거래 상세"><div class="bar"><b>거래 상세</b><button id="close">닫기 ✕</button></div><article id="body"></article></dialog>
