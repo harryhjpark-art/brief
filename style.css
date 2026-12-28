@@ -232,3 +232,13 @@ nav button{flex-shrink:0;white-space:nowrap}
  .mineView .scopeNote{font-size:13px}.mySection h2{font-size:19px}.myTask h3{font-size:18px}
  nav button{padding:0 9px;font-size:13px}
 }
+
+.mySaleDates{font-size:13px;line-height:1.55;font-weight:650;color:#19675d;background:#eaf5f2;border-radius:8px;padding:7px 10px;margin-top:9px;white-space:pre-wrap}
+.mineView .myTabs{display:grid;grid-template-columns:1fr .7fr 1.55fr 1.18fr}
+.mineView .myTabs button{min-width:0;padding-inline:4px;word-break:keep-all}
+@media(max-width:620px){
+ .mineView .myTabs{grid-template-columns:1fr 1fr;gap:3px}
+ .mineView .myTabs button{min-height:40px;font-size:14px}
+ .mineView .mineFilter select[aria-label="영업 단계"]{flex-basis:45%}
+ .mySaleDates{font-size:12px;padding-inline:7px}
+}
