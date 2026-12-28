@@ -182,3 +182,53 @@ article .orders{padding:12px 14px;border:1px solid #dbe6ec;border-radius:13px;ba
 }
 @media(max-width:365px){.topicBar .pChoice{font-size:12px;padding-inline:3px}.partyBar .pChoice{padding-inline:7px}}
 
+
+/* Personal work list */
+nav{overflow-x:auto}
+nav button{flex-shrink:0;white-space:nowrap}
+.mineTop h1{margin:5px 0 0}
+.mineTop .caption{font-size:14px;color:#336d66;font-weight:650}
+.mineSummary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.mineNumber{background:#fff;border:1px solid #d9e3e7;border-radius:15px;text-align:left;padding:14px 18px;color:#53697b;font-size:15px}
+.mineNumber strong{display:block;font-size:24px;color:#155854;margin-top:6px}
+.mineNumber:first-child strong{color:#a33e1d}
+.mineNumber:hover,.myRoleRow:hover,.mineCheck:hover{background:#f1f8f7}
+.mineFilter select{flex:1 1 145px}
+.mineChips,.mySection,.myLine{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.mineChips .pChoice{border:1px solid #cddbe1;background:white}
+.mineChips .pChoice[aria-pressed=true]{background:#18685f;border-color:#18685f;color:white}
+.mineView .scopeNote,.myMeta{font-size:14px;color:#52677b;line-height:1.6}
+.mySection{margin:24px 0 12px;gap:10px}
+.mySection h2{font-size:21px;margin:0}
+.mySection span{font-size:14px;color:#18665d;font-weight:700}
+.myGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.myTask,.myRole{background:white;border-radius:18px;padding:19px;border:1px solid #dae3e8;line-height:1.55;min-width:0;overflow-wrap:anywhere}
+.myTask{display:flex;flex-direction:column}
+.myLine{justify-content:space-between}
+.myClient{font-weight:750;color:#16635d}
+.myState{background:#edf4f9;color:#31557b;padding:4px 9px;border-radius:8px;font-size:13px;font-weight:700}
+.myState.hot{color:#983b16;background:#fff0df}
+.myState.saved{color:#1e6559;background:#e3f3ef}
+.myTask h3{font-size:19px;margin:10px 0 3px;line-height:1.4}
+.myAction{font-size:16px;line-height:1.65;margin:11px 0;color:#1c354b;word-break:keep-all}
+.myReason{border:0;background:none;padding:0;margin:0 0 10px;color:#405d71;font-size:14px}
+.myReason summary,.myRole summary{cursor:pointer;color:#385469;padding:7px 0;font-weight:650}
+.myTask .myLine:last-child{margin-top:auto;padding-top:10px;border-top:1px solid #e5edf0}
+.mineOpen,.mineCheck{color:#16675f;font-weight:700;font-size:14px;padding:6px;min-height:42px}
+.mineCheck{border:1px solid #c9dadc;padding:6px 13px;border-radius:11px}
+.myRole{margin-top:12px}
+.myRole summary span,.myRoleRow span,.myRoleRow small{display:block;margin-top:5px;font-size:14px;font-weight:450;color:#50657a}
+.myRoleRow{display:block;width:100%;padding:15px 0;text-align:left;border-top:1px solid #e2ebee;line-height:1.5;color:#1e374c}
+.myRoleRow span:nth-child(3){font-size:16px;color:#18344b}
+.myRoleRow small{color:#116459;font-weight:600}
+.myContext,.myPace{border-radius:11px;background:#eaf5f3;color:#18554f;font-size:14px;line-height:1.55;margin:10px 0;padding:11px 13px}
+@media(max-width:865px){nav{justify-content:flex-start;gap:0}nav button{flex:1 0 auto;padding:0 10px}.myGrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:620px){
+ .myTabs .pChoice{flex:1 1 26%;font-size:13px;padding:4px}.myTabs .pChoice:nth-child(2){flex-grow:2;flex-basis:40%}
+ .mineSummary{gap:6px;margin:12px 0}.mineNumber{padding:11px 8px;font-size:13px}.mineNumber strong{font-size:21px}
+ .myTask,.myRole{padding:15px}.mineChips{gap:5px}.mineChips .pChoice,.mineOpen{font-size:13px;padding:5px 8px}
+ .mineFilter select{flex:1 1 30%;min-width:0;font-size:14px;padding:5px 6px}
+ .mineFilter input{flex-basis:100%}
+ .mineView .scopeNote{font-size:13px}.mySection h2{font-size:19px}.myTask h3{font-size:18px}
+ nav button{padding:0 9px;font-size:13px}
+}

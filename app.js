@@ -7,13 +7,13 @@ const remember=$('remember'),deviceName='sc-brief-access-v1';
 let deviceId='',boxId='';
 const reader=$('reader'),mailBody=$('mailbody');
 let reading=0,mailList=[],mailIndex=0;
-const labels=['오늘','거래 찾기','주간','재접촉','지난 기록','고객사'];
+const labels=['오늘','거래 찾기','주간','재접촉','지난 기록','고객사','내 업체 관리'];
 const branches={s:'SNC',p:'PENPET',c:'CHEMIC'};
 let company='s',jobNo=0;
 function route(){
   const hash=window.location?.hash?.toLowerCase();
   const dest=Object.keys(branches).find(co=>hash==='#'+branches[co].toLowerCase());
-  if(dest||hash==='#customers'){company=dest||'s';go(5)}else go(0);
+  if(hash==='#my')go(6);else if(dest||hash==='#customers'){company=dest||'s';go(5)}else go(0);
 }
 window.addEventListener('hashchange',()=>{if(privateKey){reader.close();sheet.close();route()}});
 function el(tag,cls='',text=''){
@@ -188,16 +188,16 @@ $('reload').onclick=async()=>{
     let next=await vault.read(privateKey,feed.payload);
     if(token!==session)return;
     if(!next?.rows?.length || next.date<data.date)throw Error('older');
-    data=next;go(current===5?5:0);if(current!==5)status('확인 완료 · '+data.date+' '+data.time+' 기준');
+    data=next;go(current>=5?current:0);if(current<5)status('확인 완료 · '+data.date+' '+data.time+' 기준');
   }catch(e){if(token===session)status('새 자료를 받지 못해 이전 리포트를 유지했습니다. 잠시 후 다시 시도하세요.')}
   finally{$('reload').disabled=false}
 };
 function go(i){
   current=i;view.replaceChildren();status();scrollTo(0,0);
-  const hash=i===5?'#'+branches[company].toLowerCase():'';
+  const hash=i===6?'#my':i===5?'#'+branches[company].toLowerCase():'';
   try{if(window.location.hash!==hash)window.history.replaceState(null,'',window.location.pathname+window.location.search+hash)}catch{}
-  view.className=i===5?'directory':'';
-  $('nav').replaceChildren(...[0,5,1,2,3,4].map(j=>{
+  view.className=i===5?'directory':i===6?'directory mineView':'';
+  $('nav').replaceChildren(...[6,0,5,1,2,3,4].map(j=>{
     let b=button(labels[j],'',()=>go(j));if(j===i)b.setAttribute('aria-current','page');return b;
   }));
   if(i===0)today();
@@ -206,6 +206,12 @@ function go(i){
   if(i===3){title('다시 연락할 곳','교신 중단, 판촉 후 정체, 실주와 만료를 구분했습니다.');cards(data.back,'back')}
   if(i===4)archive();
   if(i===5)directory(company);
+  if(i===6)myAccounts();
+  const nav=$('nav'),active=nav.querySelector?.('[aria-current=page]');
+  if(active){
+    if(active.offsetLeft<nav.scrollLeft)nav.scrollLeft=active.offsetLeft;
+    else if(active.offsetLeft+active.offsetWidth>nav.scrollLeft+nav.clientWidth)nav.scrollLeft=active.offsetLeft+active.offsetWidth-nav.clientWidth;
+  }
 }
 function title(t,s){
   view.append(el('div','caption',date(data.date)+' · '+data.time+' 기준'),el('h1','',t));
@@ -738,6 +744,163 @@ async function followPanel(panel,rows,meta,active){
  }
  let timer;
  q.oninput=()=>{clearTimeout(timer);timer=setTimeout(draw,150)};order.onchange=draw;draw();
+}
+
+
+function myAccounts(){
+ const pack=data.owner;
+ if(!pack){title('내 업체 관리','업데이트 중입니다. 잠시 후 새로고침해 주세요.');return}
+ const {tasks,roster}=pack,day=data.date;
+ const localKey='sc-action-v1.',held=new Set();
+ for(const t of tasks){try{if(localStorage.getItem(localKey+t.id)==='1')held.add(t.id)}catch{}}
+ const done=t=>t.flag==='종결'||held.has(t.id);
+ const open=t=>!done(t);
+ const urgent=t=>t.due<=day;
+ const nextday=new Date(Date.parse(day)+86400000).toISOString().slice(0,10);
+ const when=t=>t.due===day?'오늘':t.due===nextday?'내일':t.due<day?'확인일 경과':t.due.slice(5).replace('-','/');
+ const sorted=rows=>rows.slice().sort((a,b)=>a.due.localeCompare(b.due));
+ const count=n=>n.toLocaleString('ko')+'건';
+ const top=el('div','mineTop'),summary=el('div','mineSummary'),tabs=el('div','topicBar myTabs'),tools=el('div','corBar mineFilter'),chips=el('div','mineChips'),hint=el('p','scopeNote'),list=el('div','mineList');
+ const name=el('div');name.append(el('div','caption',pack.asof+' 기준 · 한국 시간'),el('h1','','내 업체 관리'));top.append(name);
+ const search=searchBox('업체 · 품목 · 담당자 · 주문 검색');
+ const kinds=[...new Set(tasks.map(t=>t.kind))];
+ const kind=selection('업무 종류',kinds,'모든 업무');
+ const companies=[...new Set(tasks.map(t=>t.client))].sort((a,b)=>a.localeCompare(b,'ko'));
+ const client=selection('내 업체',companies,'모든 업체');
+ const step=selection('확인할 시점',[['due','오늘까지'],['soon','내일까지'],['all','전체 미결'],['done','처리한 일']]);
+ step.value='soon';showRole.value='role';
+ const direction=selection('교신 유형',[['both','양방향'],['out','발신만'],['in','수신만']],'모든 교신');
+ const showRole=selection('인수 목록 종류',[['role','업무별 R&R'],['client','업체별 업무'],['all','교신처 전체']]);
+ tools.append(search,client,kind,step,showRole,direction);
+ view.append(top,tabs,summary,tools,chips,hint,list);
+ let tab=0;
+ const modes=['오늘 할 일',pack.role||'업무 목록 · R&R','연락할 시점'];
+ const primary=pack.primary||[];
+ const guidelines={
+ '영업·견적':'수요와 수량을 확인하고 유효일 전에 조건을 제안합니다. 발주 또는 보류 사유를 확인합니다.',
+ '구매·제조사':'고객별 포장·등급·선적월로 공급가를 받아 유효일과 적재량을 대조합니다.',
+ '샘플·품질':'제조사와 규격·COA를 확인한 뒤 발송, 수령, 평가일과 초도 물량을 추적합니다.',
+ '서류·선적':'PO·PI와 실제 선적을 대조합니다. 변경·누락이 있으면 담당자에게 보완을 요청하고 고객 인수까지 확인합니다.',
+ '미수금':'만기와 지급 약속일을 추적하고 회계의 입금 확인 전에는 송금증만으로 종결하지 않습니다.',
+ '운영·정산':'경영 결정, 정산과 비용 조정은 담당자와 확정일을 기록하고 최종 반영 여부를 확인합니다.'};
+ function switchTo(i){
+  tab=i;kind.value='';client.value='';search.value='';direction.value='';step.value=i===0?'soon':'all';showRole.value='role';draw();
+ }
+ modes.forEach((label,j)=>tabs.append(button(label,'pChoice',()=>switchTo(j))));
+ function evidence(t){
+  const refs=t.refs;
+  openDeal(['','내 업체 관리 · '+t.kind,t.client+' · '+t.item,t.flag+' · '+t.who,t.notes,t.action,refs],day);
+  $('sheetlabel').textContent='인수 업무 상세';
+  const box=$('body');const context=el('section','myContext');
+  context.append(el('strong','','관련 업체 · '+t.vendor),el('div','','확인 기준 · '+t.pace),el('div','','권장 확인일 · '+t.due));
+  box.prepend(context);
+ }
+ function row(t,mode='today'){
+  const card=el('article','myTask'),head=el('div','myLine'),state=el('span','myState'+(done(t)?' saved':urgent(t)?' hot':''));
+  state.textContent=done(t)?(t.flag==='종결'?'종결':'처리 표시'):when(t)+' · '+t.flag;
+  head.append(el('span','myClient',t.client),state);
+  card.append(head,el('h3','',t.item),el('div','myMeta',t.kind+' · '+t.who));
+  if(mode==='timing')card.append(el('p','myPace',t.pace));
+  card.append(el('p','myAction',t.action));
+  if(mode==='today'){
+   const detail=el('details','myReason');detail.append(el('summary','','진행 경과 · '+t.refs[0].slice(0,10)),el('p','',t.notes),el('p','','구매·협력 창구 · '+t.vendor));card.append(detail);
+  }
+  const foot=el('div','myLine');
+  foot.append(button('근거 메일 '+t.refs.length+'통  ›','mineOpen',()=>evidence(t)));
+  if(t.flag!=='종결')foot.append(button(held.has(t.id)?'다시 열기':'처리 표시','mineCheck',()=>{
+   const was=held.has(t.id);
+   if(was)held.delete(t.id);else held.add(t.id);
+   try{if(was)localStorage.removeItem(localKey+t.id);else localStorage.setItem(localKey+t.id,'1')}catch{status('이 기기에 저장할 수 없어 현재 화면에만 표시합니다.')}
+   draw();
+  }));
+  card.append(foot);return card;
+ }
+ function heading(label,n){const x=el('div','mySection');x.append(el('h2','',label),el('span','',count(n)));return x}
+ function grouping(label,items,mode){
+  if(!items.length)return;
+  const grid=el('div','myGrid');
+  items.forEach(t=>grid.append(row(t,mode)));
+  list.append(heading(label,items.length),grid);
+ }
+ function category(title,items,desc){
+  if(!items.length)return;
+  const cat=el('details','myRole');cat.open=!!search.value||!!kind.value||!!client.value||list.childElementCount===0;
+  const h=el('summary');h.append(el('strong','',title+' · '+count(items.length)),el('span','',desc));cat.append(h);
+  for(const t of items){
+   const c=button('','myRoleRow',()=>evidence(t));
+   c.append(el('b','',t.client+' · '+t.item),el('span','',t.kind+' · '+t.vendor),el('span','',t.action),el('small','',t.pace+'  ›'));cat.append(c);
+  }
+  list.append(cat);
+ }
+ function directoryRecords(word){
+  const people=roster.filter(([co,n,dt,sent,recv,sample])=>{
+   if(direction.value&&direction.value!==(sent&&recv?'both':sent?'out':'in'))return false;
+   return !word||normalized([branches[co],n,dt,...sample.map(x=>x[2])].join(' ')).includes(word);
+  });
+  hint.textContent='고객사 목록의 '+roster.length+'개 교신 기록 중 '+people.length+'개 · 보낸 사람 또는 직접 수신자에 이전 담당자가 확인된 기록입니다. 참조만 받은 메일은 뺐습니다. 과거 발신만으로 현재 담당을 확정하지 않습니다.';
+  let shown=0;
+  const more=button('더 보기','corMore',paint);
+  function paint(){
+   more.remove();const end=Math.min(shown+24,people.length);
+   for(;shown<end;shown++){
+    const [co,n,dt,sent,recv,sample,orders]=people[shown],block=el('details','myRole'),h=el('summary');
+    h.append(el('strong','',n+' · '+branches[co]),el('span','',dt.slice(0,10)+' · 발신 '+nf(sent)+' · 수신 '+nf(recv)+(orders?' · 실적표 주문 '+orders+'건':'')));
+    block.append(h,el('p','scopeNote','최근 교신과 대표 발신·수신 메일입니다.'));letterList(block,sample);list.append(block);
+   }
+   if(shown<people.length)list.append(more);
+  }paint();
+ }
+ function draw(){
+  const contacts=tab===1&&showRole.value==='all';
+  [...tabs.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===tab)));
+  step.hidden=tab!==0;showRole.hidden=tab!==1;direction.hidden=!contacts;client.hidden=kind.hidden=contacts;
+  summary.hidden=contacts;
+  summary.replaceChildren();list.replaceChildren();chips.replaceChildren();
+  const word=normalized(search.value);
+  for(const [label,items,apply] of [
+   ['오늘까지',tasks.filter(t=>open(t)&&urgent(t)),()=>step.value='due'],
+   ['서류·선적',tasks.filter(t=>open(t)&&t.kind==='서류·선적'),()=>{kind.value='서류·선적';step.value='all'}],
+   ['미수금 확인',tasks.filter(t=>open(t)&&t.kind==='미수금'),()=>{kind.value='미수금';step.value='all'}]
+  ]){
+   const b=button('','mineNumber',()=>{switchTo(0);apply();draw()});
+   b.append(el('span','',label),el('strong','',count(items.length)));summary.append(b);
+  }
+  if(contacts){directoryRecords(word);return}
+  for(const label of primary){
+   const b=button(label,'pChoice',()=>{client.value=client.value===label?'':label;draw()});
+   b.setAttribute('aria-pressed',String(client.value===label));chips.append(b);
+  }
+  chips.append(button('초기화','mineOpen',()=>switchTo(tab)));
+  if(tab===1)chips.append(button('전체 교신처 '+roster.length+'개 ›','mineOpen',()=>{showRole.value='all';draw()}));
+  const rows=sorted(tasks.filter(t=>(!kind.value||kind.value===t.kind)&&(!client.value||client.value===t.client||t.vendor.includes(client.value))&&(!word||normalized([t.item,t.client,t.vendor,t.who,t.kind,t.action,t.notes].join(' ')).includes(word))));
+  if(tab===1){
+   hint.textContent='이전 담당자가 맡았던 업무를 인수 기준으로 정리했습니다. 거래처와 제조사, 완료 기준을 확인하고 항목을 눌러 근거 메일을 보세요.';
+   if(showRole.value==='role'){
+    for(const k of ['영업·견적','구매·제조사','샘플·품질','서류·선적','미수금','운영·정산'])
+     category(k,rows.filter(t=>t.kind===k),guidelines[k]);
+   }else for(const n of [...new Set([...primary,...companies])]){
+    const m=rows.filter(t=>t.client===n);
+    category(n,m,[...new Set(m.map(t=>t.kind))].join(' · '));
+   }
+  }else if(tab===2){
+   hint.textContent='권장 확인일과 연락 주기입니다. 거래처와 약속한 기한은 각 항목에 별도로 표시합니다. 자동으로 메일을 보내지 않습니다.';
+   const active=rows.filter(open);
+   grouping('오늘까지 확인',active.filter(urgent),'timing');
+   for(const due of [...new Set(active.filter(t=>!urgent(t)).map(t=>t.due))])grouping(due,active.filter(t=>t.due===due),'timing');
+  }else{
+   const enabled=rows.filter(t=>step.value==='done'?done(t):open(t)&&(step.value==='all'||t.due<=(step.value==='due'?day:nextday)));
+   hint.textContent='내가 확인할 일 '+count(enabled.length)+' · 날짜는 권장 확인일입니다. 처리 표시는 이 기기에만 저장하며 새 근거가 반영되면 다시 표시합니다.';
+   if(kind.value==='미수금')hint.textContent+=' 송금증이나 기한만으로 실제 미수 잔액을 확정하지 않습니다.';
+   if(step.value==='done')grouping('처리한 일',enabled);
+   else{
+    grouping('먼저 확인할 일',enabled.filter(urgent));
+    grouping('내일 · '+nextday.slice(5).replace('-','/'),enabled.filter(t=>t.due===nextday));
+    grouping('이후 확인',enabled.filter(t=>t.due>nextday));
+   }
+  }
+  if(!list.childElementCount)list.append(el('p','muted','이 조건에 맞는 업무가 없습니다. 전체 미결 또는 다른 업체를 선택하세요.'));
+ }
+ search.oninput=client.onchange=kind.onchange=showRole.onchange=step.onchange=direction.onchange=draw;draw();
 }
 
 resume();
