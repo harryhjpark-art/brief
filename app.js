@@ -28,7 +28,7 @@ function date(iso){
   return y+'년 '+m+'월 '+d+'일 '+('일월화수목금토'[new Date(y,m-1,d).getDay()])+'요일';
 }
 async function download(file='feed.json'){
-  if(!/^(feed|[hm]-[a-f0-9]{20}|clients(?:-[spc]-\d{1,2})?)\.json$/.test(file))throw Error('path');
+  if(!/^(feed|clients-[a-f0-9]{20}|[hm]-[a-f0-9]{20}|clients(?:-[spc]-\d{1,2})?)\.json$/.test(file))throw Error('path');
   const res=await fetch('./'+file+'?v='+Math.floor(Date.now()/30000),{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});
   if(!res.ok)throw Error('network');return res.json();
 }
@@ -278,7 +278,8 @@ $('prev').onclick=()=>showMail(mailIndex-1);
 $('next').onclick=()=>showMail(mailIndex+1);
 async function showMail(i){
   if(!privateKey||i<0||i>=mailList.length)return;
-  const job=++reading,token=session,ref=mailList[i],at=data.mail?.refs?.[ref];
+  const job=++reading,token=session,item=mailList[i],custom=Array.isArray(item);
+  const ref=custom?item[0]+item[2]:item,at=custom?[item[3],item[4]]:data.mail?.refs?.[ref];
   mailIndex=i;
   $('position').textContent='메일 '+(i+1)+' / '+mailList.length;
   $('prev').disabled=i===0;$('next').disabled=i===mailList.length-1;
@@ -288,12 +289,20 @@ async function showMail(i){
   const ready=()=>reader.open&&token===session&&job===reading&&privateKey;
   try{
     if(!at)throw Error('missing');
-    const sealed=await download(data.mail.packs[at[0]]);
+    const sealed=await download(custom?'clients-'+at[0]+'.json':data.mail.packs[at[0]]);
     if(!ready())return;
     const batch=await vault.read(privateKey,sealed);
     if(!ready())return;
-    const [id,messages]=batch[at[1]];
-    if(id!==ref||!messages.length)throw Error('mismatch');
+    let messages;
+    if(custom){
+      const [id,entry]=batch[1][at[1]];
+      if(id!==item[5])throw Error('mismatch');
+      messages=[[...entry.slice(0,4),item[12]?'원본에 텍스트 본문이 없고 PDF가 첨부돼 있습니다. PDF 내용은 이 메일의 Outlook 원본에서 확인하세요.':entry[4].map(line=>batch[0][line]).join('\n')]];
+    }else{
+      const [id,entries]=batch[at[1]];
+      if(id!==ref||!entries.length)throw Error('mismatch');
+      messages=entries;
+    }
     mailBody.replaceChildren(el('div','caption',ref.slice(0,16)+' · 한국 시간'));
     const groups=[];
     for(const [title,from,to,cc,text] of messages){
@@ -312,7 +321,7 @@ async function showMail(i){
       }
       mailBody.append(dl,el('div','mailtext',x.text));
     }
-    mailBody.append(el('p','note','본문만 표시합니다. 첨부파일과 이미지는 포함되지 않으며 외부 링크와 일부 민감한 번호는 가렸습니다.'),button('‹ 거래 상세로 돌아가기','link',()=>reader.close()));
+    mailBody.append(el('p','note','본문만 표시합니다. 첨부파일과 이미지는 포함되지 않으며 외부 링크와 일부 민감한 번호는 가렸습니다.'),button(custom?'‹ 메일 목록으로':'‹ 거래 상세로 돌아가기','link',()=>reader.close()));
     reader.scrollTop=0;
   }catch(e){
     if(!ready())return;
@@ -377,7 +386,7 @@ async function directory(co){
  const active=()=>turn===jobNo&&token===session&&current===5&&bag===data&&co===company;
  const cap=el('div','caption','암호화된 고객 목록을 확인하고 있습니다.');
  const tabs=el('div','businesses'),panel=el('div','directoryBody');
- const head=el('div','dirTitle');head.append(el('h1','','고객사'),cap);view.append(head,tabs,el('p','cScope','마지막 교신은 영업 대화 기준입니다. 입금·정산·선적 서류만 오간 메일은 제외합니다.'),panel);
+ const head=el('div','dirTitle');head.append(el('h1','','고객사'),cap);view.append(head,tabs,el('p','cScope',co==='p'?'품목별 판매와 재무·운영을 따로 확인하세요.':'최근 교신일은 영업 대화 기준입니다. 고객사를 누르면 서류·결제 등 연결된 메일도 볼 수 있습니다.'),panel);
  try{
   const read=async file=>{const pack=await download(file);if(!active())throw Error();return vault.read(privateKey,pack)};
   const meta=bag.directory||await read('clients.json');
@@ -387,7 +396,7 @@ async function directory(co){
   for(const [key,name] of Object.entries(branches)){
    const tab=button(name,'bizTab',()=>{company=key;go(5)});
    tab.setAttribute('aria-pressed',String(co===key));
-   tab.append(el('span','',meta.groups[key][0].toLocaleString('ko')));tabs.append(tab);
+   tab.append(el('span','',key==='p'?'팔로업':meta.groups[key][0].toLocaleString('ko')));tabs.append(tab);
   }
   const [count,np]=meta.groups[co];
   if(!Number.isInteger(np)||np<1||np>99)throw Error();
@@ -399,7 +408,7 @@ async function directory(co){
    const rows=parts.flatMap(p=>{if(p.co!==co||p.ver!==meta.ver||!Array.isArray(p.rows))throw Error();return p.rows});
    if(rows.length!==count)throw Error();bag.clients[co]=rows;
   }
-  panel.replaceChildren();drawDirectory(panel,co,bag.clients[co],meta);
+  panel.replaceChildren();if(co==='p'&&meta.follow)await followPanel(panel,bag.clients[co],meta,active);else drawDirectory(panel,co,bag.clients[co],meta);
  }catch(e){
   if(!active())return;
   bag.directory=bag.clients=null;cap.textContent='고객 목록 연결 확인 필요';
@@ -486,7 +495,7 @@ function clientCard(co,r,meta){
  if(r.i.length>3)it.append(el('small','',' 외 '+(r.i.length-3)+'개'));
  rep.append(person(r)+(r.a.length>1?' 외 '+(r.a.length-1):''));
  note.append(chipset(r),el('span','',r.x));
- dt.append(stamp(r),el('small','',r.t?(r.t===r.u?'수신':'발신')+' · 상세 ›':'상세 ›'));
+ dt.append(stamp(r),el('small','',r.total?'메일 '+nf(r.total)+'통 ›':'상세 ›'));
  b.append(id,it,rep,note,dt);return b;
 }
 
@@ -506,6 +515,9 @@ function clientDetail(co,r,meta){
  if(r.h)field('주문 관련 메일',r.h+' · 발주일과 별도');
  next.append(el('b','','다음 행동'),r.y);
  box.replaceChildren(chipset(r),el('h2','',r.n),el('div','cWhy',r.w),el('p','cLead',r.x),next,info);
+ if(co==='p'&&r.idx)box.replaceChildren(el('h2','',r.n+' · 주문과 교신'));
+ const archiveBox=el('div');box.append(archiveBox);
+ if(r.idx)lettersSection(archiveBox,r);
  const deals=(meta.doc===data.date?r.l:[]).map(id=>data.rows.find(z=>z[0]===id)).filter(Boolean);
  if(deals.length){
   box.append(el('h3','','일간 보고서 · 근거 메일'));
@@ -554,9 +566,179 @@ function clientDetail(co,r,meta){
    a.append(el('small','',at+' · '+(indirect?side:(side?'발신':'수신')+(who?.length?' · '+who.join(' / '):''))+(matched.length===1?' · 본문 보기 ›':'')),el('span','',sub));box.append(a);
   }
  }
- evidence(r.e,'주요 영업 교신');evidence(r.g,'중개사를 통한 영업 교신',true);
- box.append(el('p','note','본문은 일간 보고서에 연결된 근거 메일만 열립니다. 다른 제목으로 보낸 답장이나 전화 협의는 반영되지 않을 수 있습니다.'),button('‹ 고객사 목록으로','link',()=>sheet.close()));
+ if(!r.idx){evidence(r.e,'주요 영업 교신');evidence(r.g,'중개사를 통한 영업 교신',true)}
+ box.append(el('p','note','회사 주소와 중개 주문으로 연결한 메일입니다. 다른 계정·전화로 협의한 내용은 별도 확인하세요.'),button('‹ 고객사 목록으로','link',()=>sheet.close()));
  if(!sheet.open)sheet.showModal();sheet.scrollTop=0;
 }
+const nf=v=>v.toLocaleString('ko-KR');
+function searchBox(label){
+ const x=el('input','corSearch');x.type='search';x.placeholder=label;x.setAttribute('aria-label',label);return x;
+}
+function getPack(name){
+ const bag=data,cache=bag.trails??=new Map();
+ if(!cache.has(name)){
+  const p=download('clients-'+name+'.json').then(blob=>{
+   if(!privateKey||bag!==data)throw Error();
+   return vault.read(privateKey,blob);
+  });
+  cache.set(name,p);p.catch(()=>cache.delete(name));
+ }
+ return cache.get(name);
+}
+async function getLetters(row){
+ if(!row.idx)return [];
+ const a=(await Promise.all(row.idx.map(async ([name,i])=>(await getPack(name))[i]))).flat();
+ if(a.length!==row.total||a.some(m=>!Array.isArray(m)||m.length<9))throw Error();
+ return a;
+}
+function mailEntry(m,items,index,brief=false){
+ const a=button('','corEntry',()=>{mailList=items;showMail(index)});
+ const when=el('div','corDate');
+ when.append(el('time','',m[0]),el('b',m[1]?'out':'in',m[1]?'발신':'수신'),el('span','',m[6]?m[6]+' 경유':m[11]||m[7]));
+ a.append(when);
+ if(m[10])a.append(el('span','corNote',m[10]));
+ if(m[12])a.append(el('span','pSub','본문 없음 · PDF 첨부'));
+ a.append(el('span','corSubject',m[2]+'  ›'));
+ return a;
+}
+function letterList(root,mails,size=12){
+ const list=el('div','letters');root.append(list);
+ let cursor=0;
+ const more=button('','corMore',add);
+ function add(){
+  more.remove();const end=Math.min(cursor+size,mails.length);
+  for(;cursor<end;cursor++)list.append(mailEntry(mails[cursor],mails,cursor));
+  if(cursor<mails.length){more.textContent='다음 '+Math.min(size,mails.length-cursor)+'통 보기 · '+nf(cursor)+' / '+nf(mails.length);list.append(more)}
+ }
+ add();
+}
+const normalized=s=>String(s).toLowerCase().replace(/[\s.\-_]+/g,'');
+function matches(m,q){
+ return !q||normalized([m[0],m[2],m[6],m[7],m[9]?.join(' '),m[10],m[11]].join(' ')).includes(q);
+}
+async function lettersSection(root,r){
+ const box=el('section','correspondence'),msg=el('div','muted','메일 목록을 불러오는 중…');
+ root.append(box);box.append(el('h3','','연결 메일 전체 · '+nf(r.total)+'통'),msg);
+ if(!r.total){msg.textContent='이 거래처는 실적표만 확인되고 연결된 교신은 없습니다.';return}
+ try{
+  const mails=await getLetters(r);
+  if(!box.isConnected)return;
+  const bar=el('div','corBar'),q=searchBox('메일 제목 · 상대방 · 날짜 검색'),list=el('div');
+  const side=selection('방향',[['in','수신'],['out','발신'],['sales','영업 분류'],['via','중개사 경유']],'모든 메일');
+  const order=selection('메일 순서',['최신순','과거순']);
+  bar.append(q,side,order);box.append(bar,list);
+  function draw(){
+   const word=normalized(q.value),all=mails.filter(m=>matches(m,word)&&(!side.value||({in:!m[1],out:m[1],sales:m[8],via:m[6]})[side.value]));
+   if(order.selectedIndex===1)all.reverse();
+   msg.textContent=nf(all.length)+'통 · 제목을 누르면 본문이 열립니다.';
+   list.replaceChildren();letterList(list,all,6);
+  }
+  q.oninput=side.onchange=order.onchange=draw;draw();
+ }catch{
+  msg.textContent='목록을 불러오지 못했습니다. ';
+  msg.append(button('다시 연결','link',()=>{box.remove();lettersSection(root,r)}));
+ }
+}
+async function followPanel(panel,rows,meta,active){
+ const progress=el('p','muted','품목·재무·운영 교신을 불러오는 중입니다…');panel.append(progress);
+ const loaded=await Promise.all(rows.map(getLetters));
+ if(!active())return;
+ const all=new Map(),units=new Map();
+ for(const [i,row] of rows.entries()){
+  for(const m of loaded[i]){
+   all.set(m[5],m);if(!units.has(m[5]))units.set(m[5],new Set());
+   units.get(m[5]).add(row.unit);
+   if(m[9].includes('0r-BPA')&&/r[- ]?BPA/i.test(m[2]))units.get(m[5]).add(1);
+  }
+ }
+ const timeline=[...all.values()].sort((a,b)=>b[0].localeCompare(a[0]));
+ let mode=0,unit=-1,sort=0,focus=false;
+ const modebar=el('div','topicBar'),parties=el('div','partyBar');
+ const tools=el('div','corBar'),q=searchBox('품목 · 거래처 · 담당 · 주문번호 · 날짜');
+ const order=selection('이력 정렬',['최신순','과거순','이름순']);
+ const allBtn=button('확인할 일만','focusOnly',()=>{focus=!focus;draw()});
+ const work=el('div','topicList'),counts=el('div','corCount'),opening=el('div','pHeader'),guide=el('p','scopeNote');
+ const kinds=['품목별 판매','재무','회사 운영','모든 메일'];
+ const extra=rows.filter(r=>[1,2].includes(r.unit)).sort((a,b)=>a.unit-b.unit);
+ const core=rows.find(r=>r.unit===0);
+ const heading=el('div');
+ heading.append(el('h2','','PENPET 팔로업'),el('p','muted','Outlook · '+nf(timeline.length)+'통'+(timeline.length?' · '+timeline.at(-1)[0].slice(0,10)+' ~ '+timeline[0][0].slice(0,10):'')));
+ opening.append(heading);
+ if(core)opening.append(button('주문 · 제조사','corLink',()=>clientDetail('p',core,meta)));
+ const badge=(txt,target)=>button(txt,'pChoice',()=>{unit=target;mode=0;q.value='';focus=false;draw()});
+ parties.append(badge('전체',-1));
+ for(const r of extra)parties.append(badge(r.n,r.unit));
+ for(const [i,n] of kinds.entries()){
+  const a=button(n,'pChoice',()=>{mode=i;unit=-1;focus=false;q.value='';draw()});modebar.append(a);
+ }
+ tools.append(q,order,allBtn);panel.replaceChildren(opening,modebar,parties,tools,counts,guide,work);
+ const d=meta.date.slice(0,10);
+ function draw(){
+  const word=normalized(q.value);
+  work.replaceChildren();sort=order.selectedIndex;
+  [...modebar.children].forEach((el,i)=>el.setAttribute('aria-pressed',String(i===mode)));
+  [...parties.children].forEach((el,i)=>el.setAttribute('aria-pressed',String(i?extra[i-1].unit===unit:unit===-1)));
+  parties.hidden=mode!==0;allBtn.hidden=mode===3;order.options[2].disabled=mode===3;
+  allBtn.setAttribute('aria-pressed',String(focus));
+  const rev=sort===1;
+  if(mode===3){
+   if(sort===2)order.selectedIndex=0;
+   const list=timeline.filter(m=>matches(m,word));if(rev)list.reverse();
+   counts.textContent='전체 교신 중 '+nf(list.length)+'통';
+   guide.textContent='영업·재무·운영과 품목을 확인할 수 없는 메일, 발주·선적 서류 교신까지 포함합니다.';
+   letterList(work,list,30);return;
+  }
+  const groups=new Map();
+  for(const m of timeline){
+   if(unit!==-1&&!units.get(m[5]).has(unit))continue;
+   for(const t of m[9]){
+    if(+t[0]!==mode)continue;
+    if(!groups.has(t))groups.set(t,[]);
+    groups.get(t).push(m);
+   }
+  }
+  let results=[],picked=new Set();
+  for(const [t,items] of groups){
+   const update=items[0],cur=meta.follow?.[t];
+   const manual=cur&&cur[0]===update[0];
+   const older=cur&&cur[0]<update[0];
+   const delta=Math.round((Date.parse(d)-Date.parse(update[0].slice(0,10)))/86400000);
+   const ask=!update[1]&&/견적|문의|inquiry|offer|request|price|enquiry|reminder|quote|quotation|please|주문|purchase order/i.test(update[2]);
+   const check=manual||older||ask;
+   const tag=manual?cur[1]:older?'새 교신 확인':ask?'회신 확인 후보':delta>=90?'90일 이상 경과':'교신 기록';
+   const todo=manual?cur[2]:older?'기존 검토 뒤 새 메일이 있습니다. 마지막 회신에서 조건과 남은 일을 확인하세요.':ask?'가장 최근 수신 건입니다. 다른 제목·전화로 답했는지 확인한 뒤 필요한 경우 회신하세요.':'';
+   if(focus&&!check)continue;
+   const name=t.slice(1);
+   const show=(!word||normalized(name+' '+todo+' '+tag).includes(word))?items:items.filter(m=>matches(m,word));
+   if(!show.length)continue;
+   for(const m of show)picked.add(m[5]);
+   results.push({name,tag,todo,items,show,check,stamp:show[0][0]});
+  }
+  results.sort((a,b)=>sort===2?a.name.localeCompare(b.name,'ko'):rev?a.show.at(-1)[0].localeCompare(b.show.at(-1)[0]):b.stamp.localeCompare(a.stamp));
+  counts.textContent=nf(results.length)+(mode?'개 주제':'개 품목')+' · '+nf(picked.size)+'통 · 확인할 일 '+results.filter(r=>r.check).length+'개';
+  guide.textContent='한 메일에 여러 안건이 있으면 각각 표시합니다. 확인 후보는 미처리로 확정된 건이 아닙니다. 제목을 눌러 원문을 보세요.';
+  if(!results.length)work.append(el('p','muted','조건에 맞는 이력이 없습니다. 모든 메일에서 제목으로도 검색할 수 있습니다.'));
+  for(const [j,r] of results.entries()){
+   const a=el('article','pTopic'),top=el('div','pTop'),head=el('div'),mail=el('div');
+   const filtered=r.items.length!==r.show.length;
+   head.append(el('h3','',r.name),el('span','pSub',r.stamp.slice(0,10)+' · '+(filtered?'검색 '+nf(r.show.length)+' / ':'')+nf(r.items.length)+'통'));
+   top.append(head,el('span','pFlag'+(r.check?' check':''),r.tag));a.append(top);
+   if(r.todo)a.append(el('p','pAction',(filtered?'전체 이력 기준 · ':'')+r.todo));
+   const letters=rev?[...r.show].reverse():r.show;
+   const expand=button('','corMore',()=>{expanded=!expanded;paint()});
+   let expanded=letters.length<=2;
+   function paint(){
+    mail.replaceChildren();
+    if(expanded)letterList(mail,letters,12);
+    else for(let z=0;z<Math.min(j===0?2:1,letters.length);z++)mail.append(mailEntry(letters[z],letters,z));
+    if(letters.length>2){expand.textContent=expanded?'이력 접기':'날짜별 이력 '+nf(letters.length)+'통 펼치기';expand.setAttribute('aria-expanded',String(expanded));mail.append(expand)}
+   }
+   paint();a.append(mail);work.append(a);
+  }
+ }
+ let timer;
+ q.oninput=()=>{clearTimeout(timer);timer=setTimeout(draw,150)};order.onchange=draw;draw();
+}
+
 resume();
 })();
