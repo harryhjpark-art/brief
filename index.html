@@ -9,8 +9,8 @@
 <link rel="icon" type="image/png" sizes="32x32" href="sc-tab-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="sc-tab-64.png">
 <link rel="apple-touch-icon" sizes="180x180" href="sc-touch-180.png">
-<link rel="manifest" href="app.webmanifest?v=4"><link href="style.css?v=4" rel="stylesheet">
-<script src="vault.js" defer></script><script src="app.js?v=3" defer></script></head>
+<link rel="manifest" href="app.webmanifest?v=4"><link href="style.css?v=5" rel="stylesheet">
+<script src="vault.js" defer></script><script src="app.js?v=5" defer></script></head>
 <body>
 <main id="entrance"><div class="shell">
 <div class="cover">
@@ -44,7 +44,7 @@
 <header><div class="wrap head"><div class="logo"><img class="mark" src="sc-touch-180.png" alt="" width="36" height="36">S&amp;C 보고서</div><div class="tools"><button id="reload" aria-label="새로고침">새로고침</button><button id="lock">잠금</button></div></div></header>
 <nav id="nav" aria-label="리포트 메뉴"></nav>
 <div class="wrap content"><div id="message" role="status" hidden></div><main id="view"></main></div>
-<dialog id="sheet" aria-label="거래 상세"><div class="bar"><b>거래 상세</b><button id="close">닫기 ✕</button></div><article id="body"></article></dialog>
+<dialog id="sheet" aria-labelledby="sheetlabel"><div class="bar"><b id="sheetlabel">거래 상세</b><button id="close">닫기 ✕</button></div><article id="body"></article></dialog>
 <dialog id="reader" aria-label="근거 메일 본문">
 <div class="bar"><button id="mailback" autofocus>‹ 거래로</button><b id="position">근거 메일</b><div class="tools"><button id="prev" aria-label="이전 메일">이전</button><button id="next" aria-label="다음 메일">다음</button></div></div>
 <article id="mailbody" aria-live="polite"></article>
