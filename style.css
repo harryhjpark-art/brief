@@ -242,3 +242,17 @@ nav button{flex-shrink:0;white-space:nowrap}
  .mineView .mineFilter select[aria-label="영업 단계"]{flex-basis:45%}
  .mySaleDates{font-size:12px;padding-inline:7px}
 }
+
+.jumpTo{display:block;font:inherit;font-size:15px;font-weight:650;width:100%;min-height:44px;padding:9px 13px;color:#244961;background:white;border:1px solid #cbd8e1;border-radius:12px;margin:10px 0 18px}
+.jumpTarget,.grid{scroll-margin-top:156px}
+.decision{display:grid;gap:4px;min-width:0;color:#365065;line-height:1.62;overflow-wrap:anywhere;word-break:keep-all}
+.decision strong{font-size:13px;letter-spacing:.01em;color:#526879}
+.card .decision p,.myTask .decision p{margin:0;font-size:15px;white-space:pre-line}
+.decision.how{background:#eff7f5;border-left:3px solid #41857c;border-radius:0 10px 10px 0;padding:10px 12px;color:#163b39}
+.how strong{color:#26695e}
+.banner .decision,.banner .decision strong{color:#773f1d}
+.banner .how{background:#fff8ee;border-left-color:#b37640}
+.myTask .decision{margin:11px 0 0}
+.finishLine{font-size:14px;color:#435c6c;padding-top:10px;line-height:1.5;overflow-wrap:anywhere}
+@media(max-width:520px){.jumpTo{font-size:16px}.decision{word-break:normal}.card .decision p,.myTask .decision p{font-size:15px}.jumpTarget,.grid{scroll-margin-top:135px}}
+.lastProof{font-size:13px;font-weight:550;color:#53687b;font-variant-numeric:tabular-nums}.myTask .lastProof{margin-top:5px}.banner .lastProof{color:#834d26}

@@ -222,23 +222,55 @@ function today(){
   let strip=el('div','summary');
   const urgent=data.home.slice(0,2).reduce((n,x)=>n+x[1].length,0);
   let follow=data.back.slice(0,3).reduce((n,x)=>n+x[1].length,0);
-  for(const [s,n,i] of [['먼저 할 일',urgent,0],['전체 거래',data.rows.length,1],['재접촉',follow,3]]){
+  for(const [s,n,i] of [['먼저 할 일',urgent,0],['검토 항목',data.rows.length,1],['재접촉',follow,3]]){
     let b=button(s,'counter',()=>i?go(i):$('top-deal').scrollIntoView({block:'center'}));
     let nEl=el('strong','',String(n));nEl.append(el('span','','건'));b.append(nEl);strip.append(b);
   }
   view.append(strip);cards(data.home,'home');view.append(button('업체 · 품목 전체 보기 →','link',()=>go(1)));
   if(data.source)view.append(el('p','note',data.source.replace('각 거래를 누르면','상세 보기를 누르면')));
 }
+function explanation(root,reason,action){
+  for(const [title,value,style] of [['확인하는 이유',reason,'why'],['다음 행동',action,'how']]){
+    if(!value)continue;
+    const box=el('div','decision '+style);
+    box.append(el('strong','',title),el('p','',value));root.append(box);
+  }
+}
 function cards(groups,mode){
+  let jump,sections=[];
+  if(mode==='home'&&groups.length>2){
+    jump=el('select','jumpTo');
+    jump.setAttribute('aria-label','업무별 바로가기');
+    jump.add(new Option('업무별 바로가기 · 전체 '+groups.length+'개 구역',''));
+    jump.onchange=()=>{
+      if(jump.value==='')return;
+      sections[+jump.value]?.scrollIntoView?.({block:'start'});
+      jump.value='';
+    };
+    view.append(jump);
+  }
   groups.forEach(([heading,items],i)=>{
     const first=mode==='home'&&i===0;
-    if(!first)view.append(el('h2','',heading));
+    const section=el('h2','jumpTarget',heading);
+    if(!first)view.append(section);
     let grid=el('div','grid');
+    if(jump){
+      sections.push(first?grid:section);
+      jump.add(new Option(heading+' · '+items.length+'건',String(i)));
+    }
     for(let [text,ids] of items){
       const c=el('section',first?'card banner':'card');
       if(first)c.id='top-deal';
       let lines=text.split('\n');
-      if(lines.length>1){
+      const detail=mode==='home'&&text.match(/^([\s\S]+?)[\n　]확인하는 이유　([\s\S]+?)　다음 행동　([\s\S]+)$/);
+      if(detail){
+        const h=el('h3'),num=detail[1].match(/^\d{2}\s/);
+        if(num)h.append(el('span','num',num[0].trim()));
+        h.append(detail[1].slice(num?num[0].length:0));c.append(h);
+        const ref=ids.length===1&&data.rows.find(r=>r[0]===ids[0])?.[6]?.[0];
+        if(ref)c.append(el('div','lastProof','최근 근거 메일 · '+ref.slice(0,16)));
+        explanation(c,detail[2],detail[3]);
+      }else if(lines.length>1){
         let h=el('h3');const s=lines.shift(),n=s.match(/^\d{2}\s/);
         if(n)h.append(el('span','num',n[0].trim()));
         h.append(s.slice(n?n[0].length:0));c.append(h);
@@ -758,7 +790,8 @@ function myAccounts(initialSales=false){
  const urgent=t=>t.due<=day;
  const nextday=new Date(Date.parse(day)+86400000).toISOString().slice(0,10);
  const when=t=>t.due===day?'오늘':t.due===nextday?'내일':t.due<day?'확인일 경과':t.due.slice(5).replace('-','/');
- const sorted=rows=>rows.slice().sort((a,b)=>a.due.localeCompare(b.due));
+ const priority=t=>Number.isInteger(t.priority)?t.priority:Infinity;
+ const sorted=rows=>rows.slice().sort((a,b)=>priority(a)-priority(b)||a.due.localeCompare(b.due));
  const count=n=>n.toLocaleString('ko')+'건';
  const top=el('div','mineTop'),summary=el('div','mineSummary'),tabs=el('div','topicBar myTabs'),tools=el('div','corBar mineFilter'),chips=el('div','mineChips'),hint=el('p','scopeNote'),list=el('div','mineList');
  const name=el('div');name.append(el('div','caption',pack.asof+' 기준 · 한국 시간'),el('h1','','내 업체 관리'));top.append(name);
@@ -810,12 +843,14 @@ function myAccounts(initialSales=false){
   head.append(el('span','myClient',t.client),state);
   card.append(head,el('h3','',t.item),el('div','myMeta',t.kind+' · '+t.who));
   if(mode==='sales'){
-   card.append(el('div','mySaleDates','최근 근거 '+t.refs[0].slice(0,10)+'  ·  권장 연락 '+t.due));
+   card.append(el('div','mySaleDates',t.stage+' · 최근 근거 '+t.refs[0].slice(0,10)+' · 권장 연락 '+t.due));
   }
+  if(mode==='today')card.append(el('div','lastProof','최근 근거 메일 · '+t.refs[0].slice(0,16)));
   if(mode==='timing')card.append(el('p','myPace',t.pace));
-  card.append(el('p','myAction',t.action));
+  explanation(card,t.notes,t.action);
   if(mode==='today'||mode==='sales'){
-   const detail=el('details','myReason');detail.append(el('summary','','진행 경과 · '+t.refs[0].slice(0,10)),el('p','',t.notes),el('p','','구매·협력 창구 · '+t.vendor),el('p','','확인 주기 · '+t.pace));card.append(detail);
+   card.append(el('div','finishLine','확인 기준 · '+t.pace));
+   const detail=el('details','myReason');detail.append(el('summary','','협력 창구와 권장 확인일'),el('p','','구매·협력 창구 · '+t.vendor),el('p','','권장 확인일 · '+t.due));card.append(detail);
   }
   const foot=el('div','myLine');
   foot.append(button('근거 메일 '+t.refs.length+'통  ›','mineOpen',()=>evidence(t)));
@@ -833,6 +868,15 @@ function myAccounts(initialSales=false){
   const grid=el('div','myGrid');
   items.forEach(t=>grid.append(row(t,mode)));
   list.append(heading(label,items.length),grid);
+ }
+ function orderedGroups(items,mode){
+  const seen=new Map();
+  for(const t of items){
+   const label=t.bucket||'새로 확인할 일';
+   if(!seen.has(label))seen.set(label,[]);
+   seen.get(label).push(t);
+  }
+  for(const [label,group] of seen)grouping(label,group,mode);
  }
  function category(title,items,desc){
   if(!items.length)return;
@@ -905,19 +949,26 @@ function myAccounts(initialSales=false){
    const active=rows.filter(t=>open(t)&&t.stage&&(!stage.value||t.stage===stage.value)
     &&(horizon.value==='all'||(horizon.value==='later'?t.due>nextday:t.due<=(horizon.value==='due'?day:nextday))));
    hint.textContent='영업 '+count(active.length)+' · 업체별로 최근 근거 메일과 다음 연락일을 확인하세요. 권장일은 고객과 약속한 기한과 다를 수 있습니다.';
-   for(const label of new Set(active.map(t=>t.stage)))grouping(label,active.filter(t=>t.stage===label),'sales');
+   if(active.some(t=>t.bucket)){
+    hint.textContent='영업 '+count(active.length)+' · 먼저 연락할 순서입니다. 영업 단계별로도 골라 볼 수 있습니다.';
+    orderedGroups(active,'sales');
+   }else for(const label of new Set(active.map(t=>t.stage)))grouping(label,active.filter(t=>t.stage===label),'sales');
   }else if(tab===2){
    hint.textContent='권장 확인일과 연락 주기입니다. 거래처와 약속한 기한은 각 항목에 별도로 표시합니다. 자동으로 메일을 보내지 않습니다.';
    const active=rows.filter(open);
    grouping('오늘까지 확인',active.filter(urgent),'timing');
-   for(const due of [...new Set(active.filter(t=>!urgent(t)).map(t=>t.due))])grouping(due,active.filter(t=>t.due===due),'timing');
+   for(const due of [...new Set(active.filter(t=>!urgent(t)).map(t=>t.due))].sort())grouping(due,active.filter(t=>t.due===due),'timing');
   }else{
    const enabled=rows.filter(t=>step.value==='done'?done(t):open(t)&&(step.value==='all'||t.due<=(step.value==='due'?day:nextday)));
    hint.textContent='내가 확인할 일 '+count(enabled.length)+' · 날짜는 권장 확인일입니다. 처리 표시는 이 기기에만 저장하며 새 근거가 반영되면 다시 표시합니다.';
    if(kind.value==='미수금')hint.textContent+=' 송금증이나 기한만으로 실제 미수 잔액을 확정하지 않습니다.';
    if(step.value==='done')grouping('처리한 일',enabled);
    else{
-    grouping('먼저 확인할 일',enabled.filter(urgent));
+    const ready=enabled.filter(urgent);
+    if(ready.some(t=>t.bucket)){
+      hint.textContent='먼저 연락할 순서 · '+count(enabled.length)+' · 실제 마감과 지연 위험을 먼저 봅니다. 확인일은 내부 권장일이며 처리 표시는 이 기기에 저장됩니다.';
+      orderedGroups(ready,'today');
+    }else grouping('먼저 확인할 일',ready);
     grouping('내일 · '+nextday.slice(5).replace('-','/'),enabled.filter(t=>t.due===nextday));
     grouping('이후 확인',enabled.filter(t=>t.due>nextday));
    }
